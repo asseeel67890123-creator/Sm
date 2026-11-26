@@ -1,0 +1,35 @@
+name: Build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+      - name: Build
+        run: set -o pipefail; gradle build --no-daemon --console=plain 2>&1 | tee build.log
+      - name: Release jar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "build-${{ github.run_number }}" build/libs/*.jar --title "SpearMaceFFA build ${{ github.run_number }}" --notes "Paper 26.2 / Java 25" --latest
+      - name: Save log on failure
+        if: failure()
+        run: |
+          cp build.log /tmp/build.log || echo "no build log" > /tmp/build.log
+          git checkout --orphan build-log
+          git rm -rfq .
+          cp /tmp/build.log build.log
+          git add -f build.log
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "build log ${{ github.run_number }}"
+          git push -f origin build-log
