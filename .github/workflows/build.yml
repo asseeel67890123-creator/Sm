@@ -17,16 +17,25 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.2.1'
+      - name: Find project
+        run: |
+          for z in *.zip; do [ -f "$z" ] && unzip -q -o "$z"; done || true
+          S=$(find . -name settings.gradle.kts -not -path './.git/*' | head -1)
+          if [ -z "$S" ]; then echo "settings.gradle.kts NOT FOUND"; ls -R | head -40; exit 1; fi
+          echo "DIR=$(dirname "$S")" >> "$GITHUB_ENV"
       - name: Build
-        run: set -o pipefail; gradle build --no-daemon --console=plain 2>&1 | tee build.log
+        run: |
+          set -o pipefail
+          cd "$DIR"
+          gradle build --no-daemon --console=plain 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
       - name: Release jar
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "build-${{ github.run_number }}" build/libs/*.jar --title "SpearMaceFFA build ${{ github.run_number }}" --notes "Paper 26.2 / Java 25" --latest
+        run: gh release create "build-${{ github.run_number }}" "$DIR"/build/libs/*.jar --title "SpearMaceFFA build ${{ github.run_number }}" --notes "Paper 26.2 / Java 25" --latest
       - name: Save log on failure
         if: failure()
         run: |
-          cp build.log /tmp/build.log || echo "no build log" > /tmp/build.log
+          cp "$GITHUB_WORKSPACE/build.log" /tmp/build.log || echo "no build log" > /tmp/build.log
           git checkout --orphan build-log
           git rm -rfq .
           cp /tmp/build.log build.log
