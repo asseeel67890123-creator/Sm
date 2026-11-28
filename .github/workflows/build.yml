@@ -19,7 +19,9 @@ jobs:
           gradle-version: '9.2.1'
       - name: Find project
         run: |
-          for z in *.zip; do [ -f "$z" ] && unzip -q -o "$z"; done || true
+          Z=$(ls *DiaSMP*.zip 2>/dev/null | sort -V | tail -1)
+          if [ -z "$Z" ]; then Z=$(ls *.zip 2>/dev/null | sort -V | tail -1); fi
+          if [ -n "$Z" ]; then echo "Unzipping $Z"; unzip -q -o "$Z"; fi
           S=$(find . -name settings.gradle.kts -not -path './.git/*' | head -1)
           if [ -z "$S" ]; then echo "settings.gradle.kts NOT FOUND"; ls -R | head -40; exit 1; fi
           echo "DIR=$(dirname "$S")" >> "$GITHUB_ENV"
@@ -31,7 +33,7 @@ jobs:
       - name: Release jar
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "build-${{ github.run_number }}" "$DIR"/build/libs/*.jar --title "SpearMaceFFA build ${{ github.run_number }}" --notes "Paper 26.2 / Java 25" --latest
+        run: gh release create "build-${{ github.run_number }}" "$DIR"/build/libs/*.jar --title "DiaSMPFFA build ${{ github.run_number }}" --notes "Paper 26.2 / Java 25" --latest
       - name: Save log on failure
         if: failure()
         run: |
@@ -42,3 +44,4 @@ jobs:
           git add -f build.log
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "build log ${{ github.run_number }}"
           git push -f origin build-log
+          
